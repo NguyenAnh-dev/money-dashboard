@@ -16,9 +16,9 @@ def seqs(path):
 
 def test_temporary_ineligibility_keeps_the_first_observed_order(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(11), "15.99"), (d(11), "13.99")])
+    load(env, "b", [(d(11), "15.99"), (d(11), "13.99")])
     assert increases(path) == []
     first = txn_id(path, "2026-11-12", 1599)
     second = txn_id(path, "2026-11-12", 1399)
@@ -37,46 +37,46 @@ def test_temporary_ineligibility_keeps_the_first_observed_order(env):
 
 def test_a_charge_first_seen_pending_is_evaluated_when_it_first_posts(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
     conn = store.open_db(str(path))
     try:
         base = repository.load_transactions(conn, U)[0]
         source = dataclasses.replace(base.source, provider_id="pending-first")
         pending = dataclasses.replace(
-            base, id="csv:pending-first", source=source, date=date(2026, 11, 12),
+            base, id="plaid:pending-first", source=source, date=date(2026, 11, 12),
             amount_cents=1799, pending=True)
         repository.save(conn, U, [], [pending])
     finally:
         conn.close()
     assert increases(path) == []
-    assert "csv:pending-first" not in seqs(path)
+    assert "plaid:pending-first" not in seqs(path)
 
-    save_changes(path, modified=[("csv:pending-first", {"pending": False})])
+    save_changes(path, modified=[("plaid:pending-first", {"pending": False})])
     (w,) = increases(path)
-    assert w.charge_id == "csv:pending-first"
+    assert w.charge_id == "plaid:pending-first"
     assert (w.date, w.old_cents, w.new_cents) == (date(2026, 11, 12), 1599, 1799)
 
 
 def test_a_genuinely_new_same_day_charge_still_warns_after_a_pending_round_trip(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(11), "15.99")])
+    load(env, "b", [(d(11), "15.99")])
     first = txn_id(path, "2026-11-12", 1599)
     save_changes(path, modified=[(first, {"pending": True})])
     save_changes(path, modified=[(first, {"pending": False})])
-    load(env, "c.csv", [(d(11), "17.99")])
+    load(env, "c", [(d(11), "17.99")])
     (event,) = stored_events(path)
     assert event[2] == txn_id(path, "2026-11-12", 1799) and event[3] == first
 
 
 def with_later_charge(env, cents):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     (event,) = stored_events(path)
-    load(env, "b.csv", [(d(11), cents)])
+    load(env, "b", [(d(11), cents)])
     assert stored_events(path) == [event]
     return path, event
 
@@ -100,13 +100,13 @@ def test_correcting_a_later_charge_into_the_pair_updates_a_valid_rise(env):
     assert (w.old_cents, w.new_cents, w.delta_cents) == (1699, 1799, 100)
     assert "+$1.00" in section(path)
 
-    load(env, "c.csv", [(d(12), "17.99")])
+    load(env, "c", [(d(12), "17.99")])
     assert stored_events(path) == [moved]
 
 
 def test_an_unknown_older_backfill_still_leaves_the_warning_alone(env):
     path, event = with_later_charge(env, "17.99")
-    load(env, "c.csv", [(d(9, 30), "17.99")])
+    load(env, "c", [(d(9, 30), "17.99")])
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 5
     assert stored_events(path) == [event]
 
@@ -138,14 +138,14 @@ def test_a_corrected_charge_stays_in_the_comparison_through_a_pending_round_trip
                                  "2026-10-12", 1599, 1799)
     assert [w.delta_cents for w in increases(path)] == [200]
 
-    load(env, "c.csv", [(d(12), "17.99")])
+    load(env, "c", [(d(12), "17.99")])
     save_changes(path, modified=[(november, {"pending": False})])
     assert event_state(path) == (october[0], october[1], intro, november,
                                  "2026-10-12", 1699, 1799)
     assert [w.delta_cents for w in increases(path)] == [100]
     assert query(path, "SELECT count(*) FROM subscription_price_corrected")[0][0] == 1
 
-    load(env, "c.csv", [(d(12), "17.99")])
+    load(env, "c", [(d(12), "17.99")])
     save_changes(path, modified=[(november, {"amount_cents": 1699})])
     assert len(stored_events(path)) == 1
     assert event_state(path)[3:] == (november, "2026-10-12", 1699, 1799)
@@ -158,7 +158,7 @@ def test_an_older_backfill_with_the_corrected_charges_date_and_amount_stays_excl
     before = event_state(path)
     assert before[3] == november
 
-    load(env, "d.csv", [(d(9, 30), "16.99")])
+    load(env, "d", [(d(9, 30), "16.99")])
     assert query(path, "SELECT count(*) FROM transactions WHERE date = '2026-09-30'")[0][0] == 2
     assert event_state(path) == before
     save_changes(path, modified=[(november, {"pending": True})])
@@ -237,7 +237,7 @@ def test_an_earlier_v10_corrected_predecessor_is_recovered_on_upgrade(env):
     assert [w.delta_cents for w in increases(path)] == [100]
     assert len(stored_events(path)) == 1
 
-    load(env, "c.csv", [(d(12), "17.99")])
+    load(env, "c", [(d(12), "17.99")])
     assert event_state(path) == corrected
     assert "+$1.00" in section(path)
 
@@ -261,7 +261,7 @@ def test_the_recovery_is_safe_to_run_again(env):
 
 def test_upgrade_does_not_promote_an_ordinary_older_backfill(env):
     path, october = with_later_charge(env, "17.99")
-    load(env, "d.csv", [(d(9, 30), "17.99")])
+    load(env, "d", [(d(9, 30), "17.99")])
     before = event_state(path)
     assert before == october
     backfill = txn_id(path, "2026-09-30", 1799)

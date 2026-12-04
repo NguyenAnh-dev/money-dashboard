@@ -6,18 +6,17 @@ from io import StringIO
 import pytest
 from rich.console import Console
 
-import import_csv
 import main as app
 import subscriptions
 from adapters.fake import FakeSource
 from core import migrations, repository, store, users
+from tests.plaid_seed import StaticPlaidSource, seed
 
-NETFLIX = (
-    "Date,Description,Amount\n"
-    "08/12/2026,NETFLIX.COM,-15.99\n"
-    "09/12/2026,NETFLIX.COM,-15.99\n"
-    "10/12/2026,NETFLIX.COM,-17.99\n"
-)
+NETFLIX = [
+    ("2026-08-12", "NETFLIX.COM", 1599),
+    ("2026-09-12", "NETFLIX.COM", 1599),
+    ("2026-10-12", "NETFLIX.COM", 1799),
+]
 
 MERCHANT = "Netflix"
 OTHER_USER = "00000000-0000-4000-8000-000000000002"
@@ -28,9 +27,7 @@ def env(tmp_path, monkeypatch):
     path = tmp_path / "subs.db"
     monkeypatch.setenv("DB_PATH", str(path))
     monkeypatch.setenv("DATA_SOURCE", "fake")
-    statement = tmp_path / "netflix.csv"
-    statement.write_text(NETFLIX, encoding="utf-8")
-    return path, str(statement)
+    return path, NETFLIX
 
 
 def run(capsys, *argv):
@@ -49,8 +46,8 @@ def sql(path, query, *args):
 
 def two_cards(env):
     path, statement = env
-    import_csv.import_csv(statement, "card-a")
-    import_csv.import_csv(statement, "card-b")
+    seed(StaticPlaidSource("card-a", statement))
+    seed(StaticPlaidSource("card-b", statement))
     ids = {name: ident for ident, name in sql(path, "SELECT id, name FROM accounts")}
     assert set(ids) == {"card-a", "card-b"}
     return path, statement, ids
@@ -98,7 +95,7 @@ def test_track_dismiss_restore_change_only_the_named_card(env, capsys):
     assert sql(path, "SELECT count(*) FROM subscription_decisions")[0][0] == 1
 
 
-def test_decisions_survive_reimport_and_dismissed_stays_hidden_until_restored(env, capsys):
+def test_decisions_survive_resync_and_dismissed_stays_hidden_until_restored(env, capsys):
     path, statement, ids = two_cards(env)
     run(capsys, "track", "--account", ids["card-a"], "--merchant", MERCHANT)
     run(capsys, "dismiss", "--account", ids["card-b"], "--merchant", MERCHANT)
@@ -106,8 +103,8 @@ def test_decisions_survive_reimport_and_dismissed_stays_hidden_until_restored(en
     txn_ids = sql(path, "SELECT id FROM transactions ORDER BY id")
     assert len(before) == 2 and txn_ids
 
-    assert import_csv.import_csv(statement, "card-a").result.new == 0
-    assert import_csv.import_csv(statement, "card-b").result.new == 0
+    assert seed(StaticPlaidSource("card-a", statement)).result.new == 0
+    assert seed(StaticPlaidSource("card-b", statement)).result.new == 0
 
     assert sql(path, "SELECT * FROM subscription_decisions ORDER BY account_id") == before
     assert sql(path, "SELECT id FROM transactions ORDER BY id") == txn_ids
@@ -272,9 +269,9 @@ def test_unicode_merchant_survives_a_cp1252_terminal(tmp_path):
 
     root = Path(__file__).resolve().parent.parent
     merchant = "商店"
-    statement = tmp_path / "shop.csv"
-    statement.write_text(NETFLIX.replace("NETFLIX.COM", merchant), encoding="utf-8")
     db = tmp_path / "u.db"
+    seed(StaticPlaidSource("card-u", [(d, merchant, c) for d, _, c in NETFLIX]),
+         path=str(db))
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith("PLAID")}
     env.update(DB_PATH=str(db), DATA_SOURCE="fake", PYTHONIOENCODING="cp1252",
@@ -283,9 +280,6 @@ def test_unicode_merchant_survives_a_cp1252_terminal(tmp_path):
     def cli(*args):
         return subprocess.run([sys.executable, *args], cwd=root, env=env,
                               capture_output=True, text=True, encoding="cp1252")
-
-    imported = cli("import_csv.py", str(statement), "--account", "card-u", "--yes")
-    assert imported.returncode == 0, imported.stderr
 
     listed = cli("subscriptions.py", "list")
     assert listed.returncode == 0, listed.stderr

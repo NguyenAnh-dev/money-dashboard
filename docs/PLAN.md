@@ -111,7 +111,14 @@ Work from top to bottom. Each task is a separate review handoff. Use temporary d
 - **Verify** by following the README literally, then running `python -m pytest` and `python tests/check_baseline.py` separately. Report pass/fail/skip counts, baseline result, and any intentional output changes. Check paths referenced by the quickstart. No hosted release is part of this task.
 - **Accepted.** Claude added the root quickstart, corrected stale data-model links, and added tests that follow the documented commands. Codex independently followed the synthetic Netflix walkthrough across two PowerShell sessions using the existing virtual environment and a disposable database. After acknowledgement and reopening with the same `DB_PATH`, Netflix stayed tracked, the warning stayed cleared, and the default database was untouched. The offline suite reported **850 passed, 0 failed, 1 skipped, 1 warning**. Live Plaid was intentionally skipped, and the warning was the existing Starlette deprecation. The separate render and structure gate passed with byte-identical output. Referenced paths and staged and unstaged whitespace checks passed. [Quickstart](../README.md) · [Quickstart tests](../tests/test_readme.py)
 
-## Synthetic statement for acceptance checks
+### 8. Plaid-only data source (owner decision, 2026-12-03)
+
+- **Change.** The owner retired bank-CSV import: Plaid is the only real data source, and the built-in fixture (`DATA_SOURCE=fake`) stays as the offline demo and test source. `adapters/csv_source.py`, `import_csv.py`, `fixtures/bank_export.csv`, `docs/CSV_IMPORT.md` and the CSV tests are removed, along with `Provider.CSV` and the `DATA_SOURCE=csv` selector. `safe()` moved to `core/text.py`. Tests that loaded data through a CSV now seed through the real Plaid translation (`tests/plaid_seed.py`). The README quickstart now runs on the fixture. No database existed on the owner's machine, so no CSV rows needed preserving. `'csv'` remains only in the schema CHECK constraints and in migration history. Tasks 2a–2c, 7b's CSV conventions and the synthetic statement below are retired. [Plan](PLAID_ONLY_PLAN.md)
+- **Status.** Implemented by Claude, awaiting Codex review.
+
+## Synthetic statement for acceptance checks (retired with task 8)
+
+Kept for the historical record of tasks 2a–7b. The current quickstart uses the built-in fixture instead.
 
 Use one fresh account for this example. The current detector already finds the increase. The new end-to-end check is whether a user can track it, see the dated warning, acknowledge it, and reopen without seeing it again.
 
@@ -129,4 +136,4 @@ Date,Description,Amount
 
 ## Next handoff
 
-The local release plan is complete. Further work awaits the owner’s assignment.
+Task 8 (Plaid-only) awaits Codex review. Further work awaits the owner’s assignment.

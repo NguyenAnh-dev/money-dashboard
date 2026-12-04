@@ -152,15 +152,15 @@ def test_a_mixed_provider_database_names_every_provider(tmp_path, monkeypatch):
     path = tmp_path / "mixed.db"
     _seed(path, [
         _account(Provider.FAKE, "acc_1", "Chase"),
-        _account(Provider.CSV, "acc_2", "Imported"),
+        _account(Provider.PLAID, "acc_2", "Linked"),
     ], [])
 
-    assert "v0.1 - csv, fake data" in _render(path, monkeypatch)
+    assert "v0.1 - fake, plaid data" in _render(path, monkeypatch)
 
 
 def test_source_label_joins_providers():
     assert app.source_label(["fake"]) == "fake"
-    assert app.source_label(["csv", "fake"]) == "csv, fake"
+    assert app.source_label(["fake", "plaid"]) == "fake, plaid"
 
 
 # ---------------------------------------------------------------------------

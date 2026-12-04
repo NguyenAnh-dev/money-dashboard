@@ -73,7 +73,7 @@ sys.path.insert(0, str(ROOT))
 #
 # STDERR TOO, and it is not symmetry. Adapter errors interpolate row content
 # into their messages -- core.models._clean_currency reports the bad code
-# ('ÉUR'), csv_source names the offending cell -- and a traceback goes to
+# ('ÉUR') -- and a traceback goes to
 # stderr. A sync that failed on a non-ASCII merchant would otherwise die on the
 # error ABOUT the failure, replacing a precise message with a UnicodeEncodeError
 # pointing at the print machinery.

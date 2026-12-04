@@ -4,9 +4,9 @@ adapters/fingerprint.py
 Stable ids for sources that do not supply one.
 
 Plaid gives every transaction an id and that id is the provider_id -- nothing
-here applies. A bank CSV export gives you a date, a descriptor and an amount,
-and nothing else. Neither does a hand-written fixture. Those sources need an id
-MINTED, and the whole question is what to mint it from.
+here applies. The hand-written fixture in adapters/fake.py has only a date, a
+descriptor and an amount, so its ids must be MINTED, and the whole question is
+what to mint them from.
 
 POSITION IS THE WRONG ANSWER, even though it is the obvious one. Numbering rows
 txn_001.. means the id is a function of where the row sits in the file:

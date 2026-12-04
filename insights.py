@@ -82,8 +82,7 @@ def find_recurring(transactions):
         # not a subscription. Worse, you pay what you spent, so its varying
         # amount produces a "+$242.39" price-rise alert that means only that you
         # bought more last month. This reads `kind`, never the category string:
-        # the fixture spells it "Transfer", Plaid "Transfer Out", a CSV
-        # "Uncategorized".
+        # the fixture spells it "Transfer", Plaid "Transfer Out".
         if txn.kind is TransactionKind.TRANSFER:
             continue
         by_merchant.setdefault((txn.account_id, txn.merchant), []).append(txn)

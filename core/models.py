@@ -5,7 +5,7 @@ The app's own vocabulary for money. THIS FILE HAS NO THIRD-PARTY IMPORTS, and
 that is a rule, not an accident: the moment `plaid` or `requests` appears here,
 the model has started describing a vendor instead of the domain.
 
-Every data source -- Plaid, a bank CSV, Teller, the fake fixture -- gets an
+Every data source -- Plaid, the fake fixture -- gets an
 adapter that translates INTO these types. Nothing above the adapter layer
 (insights.py, main.py) ever learns which provider the data came from.
 
@@ -38,7 +38,6 @@ class Provider(str, Enum):
     """Where data came from. `str` mixin so it serializes as plain text."""
     FAKE = "fake"        # the built-in fixture
     PLAID = "plaid"      # the reference implementation; the standard we map to
-    CSV = "csv"          # a bank's exported statement
     # TELLER = "teller"; SIMPLEFIN = "simplefin"; GOCARDLESS = "gocardless"
 
 
@@ -62,9 +61,9 @@ class TransactionKind(str, Enum):
 
     Distinct from `category` on purpose, and the distinction is the whole point
     of this enum. `category` is a DISPLAY STRING each source spells its own way:
-    the fixture writes "Transfer", Plaid writes "Transfer In"/"Transfer Out",
-    a CSV writes "Uncategorized". Keying behaviour off that string works on one
-    source and quietly fails on the other two -- so analysis reads THIS, which
+    the fixture writes "Transfer", Plaid writes "Transfer In"/"Transfer Out".
+    Keying behaviour off that string works on one source and quietly fails on
+    the other -- so analysis reads THIS, which
     every adapter sets deliberately, and never the text beside it.
 
     TRANSFER is the member that currently earns its keep. Money moving between
@@ -106,8 +105,7 @@ class SourceRef:
     """
     provider: Provider
     provider_id: str                     # the provider's own id for this object
-    connection_id: str                   # one linked login: a Plaid Item, one
-                                         # CSV import batch, one enrollment
+    connection_id: str                   # one linked login: a Plaid Item
     fetched_at: datetime | None = None   # changes on EVERY sync, which is
                                          # exactly why it is not in the id --
                                          # the id must stay stable so a re-sync
@@ -228,8 +226,8 @@ class Transaction:
     kind: TransactionKind = TransactionKind.PURCHASE
                                 # WHAT it is, not what it bought. DEFAULTED, and
                                 # the default is the design: a source that
-                                # cannot classify (a CSV has no category data at
-                                # all) neither breaks nor has to invent a guess,
+                                # cannot classify neither breaks nor has to
+                                # invent a guess,
                                 # and every consumer still reads a non-null
                                 # value on every row. PURCHASE is the safe
                                 # default because it is the only one that

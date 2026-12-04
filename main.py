@@ -9,7 +9,7 @@ from rich.text import Text
 
 from core import repository, store, users
 from core.money import format_money as dollars
-from import_csv import safe
+from core.text import safe
 from insights import (total_balance, spending_by_category, find_recurring,
                       estimate_renewals, latest_import_dates, anchor_day)
 
@@ -174,9 +174,9 @@ def show_subscriptions(transactions, console, accounts=(), decisions=None):
         console.print("[bold]Recurring Charges[/bold]")
         console.print("  None yet. A monthly subscription needs charges in at "
                       "least 3 different months")
-        console.print("  on the same account, about a month apart. Import more "
+        console.print("  on the same account, about a month apart. Fetch more "
                       "history with:")
-        console.print("      python import_csv.py FILE --account ACCOUNT_ID")
+        console.print("      python sync.py")
 
 
 def show_price_increases(warnings, console, accounts=()):
@@ -206,10 +206,10 @@ def show_renewals(renewals, console, accounts=()):
     for col in ("Merchant", "Account", "Expected"):
         table.add_column(col)
     table.add_column("Amount", justify="right")
-    table.add_column("Latest import")
+    table.add_column("Latest data")
     table.add_column("Status")
     for r in renewals:
-        status = ("[yellow]no charge seen - import updated history[/yellow]"
+        status = ("[yellow]no charge seen - sync for newer history[/yellow]"
                   if r.overdue else "")
         table.add_row(Text(safe(r.merchant)),
                       Text(safe(names.get(r.account_id, r.account_id))),
@@ -225,13 +225,12 @@ def show_no_data(console, path):
     console.print()
     console.print("  [yellow]No data yet.[/yellow] This screen reads from the "
                   "database, and nothing has been")
-    console.print("  imported or synced into it. To import a bank statement CSV:")
-    console.print()
-    console.print("      [bold]python import_csv.py FILE --account ACCOUNT_ID[/bold]")
-    console.print()
-    console.print("  or, to fetch from a connected provider:")
+    console.print("  synced into it. To fetch from Plaid:")
     console.print()
     console.print("      [bold]python sync.py[/bold]")
+    console.print()
+    console.print("  with DATA_SOURCE=plaid set. First-time setup: "
+                  "[bold]python scripts/get_plaid_token.py[/bold]")
     console.print()
     console.print(f"  [dim]looked in {path}[/dim]")
     console.print()

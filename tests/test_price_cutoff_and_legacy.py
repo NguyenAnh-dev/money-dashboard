@@ -78,16 +78,16 @@ def increase_rows(path):
 
 def test_removing_the_newest_charge_does_not_make_older_history_look_new(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
     october = txn_id(path, "2026-10-12", 1599)
     save_changes(path, removed=[october])
-    load(env, "b.csv", [(d(9, 30), "17.99")])
+    load(env, "b", [(d(9, 30), "17.99")])
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 3
     assert increases(path) == []
     assert query(path, "SELECT scanned_through FROM subscription_price_watch")[0][0] == "2026-10-12"
 
-    load(env, "c.csv", [(d(11), "19.99")])
+    load(env, "c", [(d(11), "19.99")])
     (w,) = increases(path)
     assert (w.date, w.old_cents, w.new_cents) == (
         __import__("datetime").date(2026, 11, 12), 1799, 1999)
@@ -95,44 +95,44 @@ def test_removing_the_newest_charge_does_not_make_older_history_look_new(env):
 
 def test_the_cutoff_survives_removing_every_eligible_charge(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
     ids = [r[0] for r in query(path, "SELECT id FROM transactions")]
     save_changes(path, removed=ids)
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 0
-    load(env, "b.csv", [(d(9, 30), "17.99")])
+    load(env, "b", [(d(9, 30), "17.99")])
     assert increases(path) == []
-    load(env, "c.csv", [(d(10, 20), "15.99"), (d(11), "17.99")])
+    load(env, "c", [(d(10, 20), "15.99"), (d(11), "17.99")])
     (w,) = increases(path)
     assert (w.old_cents, w.new_cents) == (1599, 1799)
 
 
 def test_a_correction_moving_the_latest_date_backward_keeps_the_cutoff(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
     october = txn_id(path, "2026-10-12", 1599)
     from datetime import date
     save_changes(path, modified=[(october, {"date": date(2026, 9, 20)})])
-    load(env, "b.csv", [(d(10, 1), "17.99")])
+    load(env, "b", [(d(10, 1), "17.99")])
     assert increases(path) == []
-    load(env, "c.csv", [(d(10, 20), "19.99")])
+    load(env, "c", [(d(10, 20), "19.99")])
     assert len(increases(path)) == 1
 
 
 def test_a_same_day_charge_and_repeat_import_still_work_after_a_removal(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(10), "17.99")])
+    load(env, "b", [(d(10), "17.99")])
     (event,) = stored_events(path)
-    load(env, "b.csv", [(d(10), "17.99")])
+    load(env, "b", [(d(10), "17.99")])
     assert stored_events(path) == [event]
 
 
 def pair_history(env, rows):
     _, path = env
-    load(env, "a.csv", rows)
+    load(env, "a", rows)
     track(path)
     return path, stored_events(path)
 
@@ -172,15 +172,15 @@ def test_a_charge_moved_between_the_pair_becomes_the_predecessor(env):
 
 def test_a_later_decrease_and_an_older_backfill_leave_the_pair_alone(env):
     path, events = pair_history(env, EXAMPLE)
-    load(env, "b.csv", [(d(11), "15.99")])
-    load(env, "c.csv", [(d(7), "13.99"), (d(9, 20), "9.99")])
+    load(env, "b", [(d(11), "15.99")])
+    load(env, "c", [(d(7), "13.99"), (d(9, 20), "9.99")])
     assert stored_events(path) == events
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 6
 
 
 def legacy_example(env, shape, reconstructable=True):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     (event,) = stored_events(path)
     acct = account_id(path)
@@ -233,12 +233,12 @@ def test_an_earlier_v9_database_upgrades_renders_and_accepts_a_later_import(env,
     assert increase_rows(path) == [(event[2], event[3], "2026-10-12", 1599, 1799)]
     assert "+$2.00" in section(path) and "2026-10-12" in section(path)
 
-    load(env, "b.csv", [(d(11), "17.99")])
+    load(env, "b", [(d(11), "17.99")])
     assert increase_rows(path) == [(event[2], event[3], "2026-10-12", 1599, 1799)]
-    load(env, "c.csv", [(d(12), "19.99")])
+    load(env, "c", [(d(12), "19.99")])
     assert [(r[2], r[3], r[4]) for r in increase_rows(path)] == [
         ("2026-10-12", 1599, 1799), ("2026-12-12", 1799, 1999)]
-    load(env, "d.csv", [(d(7), "13.99")])
+    load(env, "d", [(d(7), "13.99")])
     assert len(increase_rows(path)) == 2
 
 
@@ -251,5 +251,5 @@ def test_an_unreconstructable_earlier_v9_warning_is_dropped_not_guessed(env):
         conn.close()
     assert increase_rows(path) == []
     assert query(path, "SELECT count(*) FROM subscription_price_observed")[0][0] == 3
-    load(env, "b.csv", [(d(11), "19.99")])
+    load(env, "b", [(d(11), "19.99")])
     assert len(increase_rows(path)) == 1

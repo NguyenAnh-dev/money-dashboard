@@ -8,12 +8,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
-STATEMENT = (
-    "Date,Description,Amount\n"
-    "08/12/2026,NETFLIX.COM,-15.99\n"
-    "09/12/2026,NETFLIX.COM,-15.99\n"
-    "10/12/2026,NETFLIX.COM,-17.99\n"
-)
+REOPEN = "**Reopen from a fresh terminal.**"
 
 
 def test_readme_links_and_scripts_exist():
@@ -21,14 +16,12 @@ def test_readme_links_and_scripts_exist():
     scripts = re.findall(r"python (\S+\.py)", README)
     assert links and scripts
     for target in links + scripts:
-        if target in ("netflix.csv",):
-            continue
         assert (ROOT / target).exists(), target
 
 
-def test_readme_statement_matches_the_test_fixture():
-    assert STATEMENT.replace("\n", "\n   ").strip() in README.replace(
-        "\r\n", "\n")
+def test_readme_no_longer_mentions_csv_import():
+    assert "Try it" in README
+    assert "import_csv" not in README and "CSV" not in README
 
 
 def run(tmp_path, *args):
@@ -51,16 +44,20 @@ def commands(start, end):
 
 
 def walkthrough():
-    return commands("## Try it", "8. **Reopen from a fresh terminal.**")
+    return commands("## Try it", REOPEN)
 
 
 def reopen():
-    return commands("8. **Reopen from a fresh terminal.**",
-                    "## Optional: dismiss and restore")
+    return commands(REOPEN, "## Optional: dismiss and restore")
+
+
+def netflix_account(listing):
+    line = next(l for l in listing.splitlines() if " Netflix " in l)
+    return re.search(r"\[id: (.+)\]", line).group(1)
 
 
 def test_readme_reopen_step_names_the_setup():
-    step = README[README.index("8. **Reopen"):README.index("## Optional")]
+    step = README[README.index(REOPEN):README.index("## Optional")]
     for needle in ("repository root", "Activate the virtual environment",
                    "same disposable file", "no price increases",
                    "no Price Increases table"):
@@ -98,31 +95,25 @@ def test_readme_documents_each_shell():
 
 
 def test_documented_walkthrough_ends_acknowledged_and_stays_cleared(tmp_path):
-    (tmp_path / "netflix.csv").write_text(STATEMENT, encoding="utf-8")
     account = token = None
     seen = []
     for words in walkthrough():
         words = [account if w == "ACCOUNT_ID" else token if w == "TOKEN" else w
                  for w in words]
         assert None not in words, words
-        result = execute(tmp_path, words, stdin="n\n")
+        result = execute(tmp_path, words)
         action = words[1:3]
         seen.append(action)
-        if action[0] == "import_csv.py" and "--yes" not in words:
-            assert "rows      3" in result.stdout
-            assert not (tmp_path / "demo.db").exists()
-            continue
         assert result.returncode == 0, (words, result.stderr)
         if action == ["subscriptions.py", "list"]:
-            found = re.search(r"\[id: (.+)\]", result.stdout)
-            assert found
-            account = found.group(1)
+            account = netflix_account(result.stdout)
         elif action == ["subscriptions.py", "warnings"]:
             found = re.search(r"\[event: (.+)\]", result.stdout)
-            assert found and "$15.99 -> $17.99" in result.stdout
+            assert found and "2026-07-13  Netflix  $15.49 -> $17.99" in result.stdout
             token = found.group(1)
         elif action == ["main.py"]:
             assert "Price Increases" in result.stdout
+    assert ["sync.py"] in seen
     assert ["subscriptions.py", "acknowledge"] in seen
 
     for words in reopen() + [["python", "subscriptions.py", "list"]]:
@@ -138,11 +129,9 @@ def test_documented_walkthrough_ends_acknowledged_and_stays_cleared(tmp_path):
 
 
 def test_putting_restore_between_track_and_warnings_loses_the_warning(tmp_path):
-    (tmp_path / "netflix.csv").write_text(STATEMENT, encoding="utf-8")
-    execute(tmp_path, ["python", "import_csv.py", "netflix.csv", "--account",
-                       "netflix-card", "--yes"])
+    assert execute(tmp_path, ["python", "sync.py"]).returncode == 0
     listing = execute(tmp_path, ["python", "subscriptions.py", "list"]).stdout
-    account = re.search(r"\[id: (.+)\]", listing).group(1)
+    account = netflix_account(listing)
     base = ["python", "subscriptions.py"]
     tail = ["--account", account, "--merchant", "Netflix"]
     execute(tmp_path, base + ["track"] + tail)

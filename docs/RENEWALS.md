@@ -10,8 +10,8 @@ The dashboard prints an **Upcoming Renewals (estimated)** table under Price Incr
 - Billing day (`billing_day`): the earliest day among cycle dates that were not a month's last day, otherwise the largest month-end day (Nov 30, Dec 31, Jan 31, Feb 28 gives 31).
 - Expected date: the month after the latest cycle date, on the billing day clamped to that month's length. Only that one date is computed, so old history never produces a series of future renewals. A date past 9999-12-31 is skipped instead of raising.
 - Shown when the expected date is from today through today plus seven days, inclusive (`RENEWAL_WINDOW_DAYS`).
-- If the expected date is before today and no later charge has posted, the row stays, marked "no charge seen - import updated history". Pending charges never advance it. A posted renewal moves the estimate forward by one month.
-- Latest import: the newest transaction date of any kind stored for that account (`latest_import_dates`), shown on each row.
+- If the expected date is before today and no later charge has posted, the row stays, marked "no charge seen - sync for newer history". Pending charges never advance it. A posted renewal moves the estimate forward by one month.
+- Latest data: the newest transaction date of any kind stored for that account (`latest_import_dates`), shown on each row.
 - Display: tracked rows in Recurring Charges show `anchor_day` over their candidate evidence (the same cycle and billing-day rules), so they agree with the estimate. Untracked candidates and `GET /recurring` keep the detector's earliest day (`find_recurring` is unchanged), so month-end charges still report day 28 there.
 
 ## Snapshot
@@ -24,7 +24,7 @@ The dashboard prints an **Upcoming Renewals (estimated)** table under Price Incr
 
 ## Limits
 
-- A tracked subscription that stopped billing (cancelled) shows "import updated history" indefinitely until it is dismissed, because the expected date never gets a charge.
+- A tracked subscription that stopped billing (cancelled) shows "sync for newer history" indefinitely until it is dismissed, because the expected date never gets a charge.
 - Weekend settlement that pushes a charge later does not move the estimate; the date is the billing day, not the settlement day.
 - A day 1 to 3 posting after a month-end pattern is assumed to be the delayed month-end renewal; a month genuinely skipped and resumed on day 1 looks the same.
 - Estimates are not available in the API or the `subscriptions.py` CLI, and `today` cannot be set from the command line.

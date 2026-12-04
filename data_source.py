@@ -11,9 +11,7 @@ payoff of building inside-out: the seam was already in the right place, so
 swapping the implementation behind it is a no-op for every caller.
 
   DATA_SOURCE=fake   (default)  -> adapters.fake.FakeSource
-  DATA_SOURCE=csv               -> adapters.csv_source.CsvSource, reading
-                                   CSV_PATH (default fixtures/bank_export.csv)
-  DATA_SOURCE=plaid             -> adapters.plaid_source.PlaidSource, reading
+  DATA_SOURCE=plaid            -> adapters.plaid_source.PlaidSource, reading
                                    PLAID_ACCESS_TOKEN (and PLAID_ITEM_ID if
                                    set; otherwise fetched once via /item/get)
 
@@ -37,7 +35,7 @@ DEFAULT_SOURCE = "fake"
 
 
 def active_source_name() -> str:
-    """The configured source's name, normalized. 'fake', 'csv' or 'plaid'.
+    """The configured source's name, normalized. 'fake' or 'plaid'.
 
     Exists so main.py can LABEL the screen with what it is actually showing,
     without importing an adapter or re-implementing the normalization. Until
@@ -64,8 +62,8 @@ def _for_user(connection_id: str, user_id: str | None) -> str:
     `FakeSource()` producing the ids they always did -- that is the inspection
     path, and the conformance suite's.
 
-    Scoped when a user IS named, because `fake.CONNECTION_ID` and
-    `csv_source.CONNECTION_ID` are one constant shared by everybody. Two users
+    Scoped when a user IS named, because `fake.CONNECTION_ID` is one constant
+    shared by everybody. Two users
     syncing the fixture would otherwise mint the SAME account ids and the second
     sync's upsert would overwrite the first user's rows -- which is why
     `repository.ensure_connections` refused the write outright. Scoping is what
@@ -93,13 +91,6 @@ def get_source(user_id: str | None = None):
         from adapters.fake import CONNECTION_ID, FakeSource
         return FakeSource(connection_id=_for_user(CONNECTION_ID, user_id))
 
-    if name == "csv":
-        # Inside the branch for the same reason: the fixture has no business
-        # importing a csv parser, and the CSV adapter has no business being
-        # loaded (or reading CSV_PATH) when nobody asked for it.
-        from adapters.csv_source import CONNECTION_ID, CsvSource
-        return CsvSource(connection_id=_for_user(CONNECTION_ID, user_id))
-
     if name == "plaid":
         # The branch that makes the lazy import earn its keep: plaid-python is
         # a large SDK with its own transitive dependencies, and none of it
@@ -111,7 +102,7 @@ def get_source(user_id: str | None = None):
 
     raise ValueError(
         f"DATA_SOURCE={name!r} is not a known source. "
-        f"Valid: 'fake', 'csv', 'plaid'. An unrecognised value fails loudly "
+        f"Valid: 'fake', 'plaid'. An unrecognised value fails loudly "
         f"here rather than silently falling back to the fixture -- a dashboard "
         f"quietly showing fake data while you believe it is live is worse than "
         f"a crash."

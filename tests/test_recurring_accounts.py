@@ -5,19 +5,16 @@ import io
 import itertools
 import re
 from datetime import date
-from pathlib import Path
 
 from rich.console import Console
 
-from adapters.csv_source import CsvSource
+from adapters.fake import FakeSource
 from core.models import (
     Account, AccountType, Provider, SourceRef, Transaction, TransactionKind,
     make_id,
 )
 from insights import find_recurring
 from main import account_labels, show_subscriptions
-
-FIXTURE = str(Path(__file__).resolve().parent.parent / "fixtures" / "bank_export.csv")
 
 MONTHS = [date(2026, 5, 10), date(2026, 6, 10), date(2026, 7, 11)]
 
@@ -90,13 +87,14 @@ def test_zero_pending_credit_and_transfer_entries_are_not_charges():
     assert len(find_recurring(base + _charges(card, "Netflix", MONTHS[2:]))) == 1
 
 
-def test_the_sample_csv_still_yields_hulu_with_its_price_rise():
-    found = find_recurring(CsvSource(path=FIXTURE).fetch_transactions().added)
+def test_the_built_in_fixture_still_yields_netflix_with_its_price_rise():
+    found = {c.merchant: c for c in
+             find_recurring(FakeSource().fetch_transactions().added)}
 
-    assert [c.merchant for c in found] == ["Hulu"]
-    assert found[0].latest_cents == 1999
-    assert found[0].delta_cents == 200
-    assert len(found[0].evidence) == 3
+    assert set(found) == {"T-Mobile", "Planet Fitness", "Netflix", "Spotify"}
+    assert found["Netflix"].latest_cents == 1799
+    assert found["Netflix"].delta_cents == 250
+    assert len(found["Netflix"].evidence) == 3
 
 
 def _render(txns, accounts):

@@ -391,16 +391,16 @@ def test_the_header_provenance_is_scoped_too(db, other):
     would relabel the other user's screen."""
     _seed(db, users.LOCAL_USER_ID, "fixture")
 
-    csv_ref = SourceRef(
-        provider=Provider.CSV, provider_id="acc_csv", connection_id="import_1",
+    plaid_ref = SourceRef(
+        provider=Provider.PLAID, provider_id="acc_plaid", connection_id="item_1",
     )
     repository.save(db, other, [_account(
-        connection_id="import_1", provider_id="acc_csv",
-        id=make_id(csv_ref), source=csv_ref,
+        connection_id="item_1", provider_id="acc_plaid",
+        id=make_id(plaid_ref), source=plaid_ref,
     )], [])
 
     assert repository.stored_providers(db, users.LOCAL_USER_ID) == ["fake"]
-    assert repository.stored_providers(db, other) == ["csv"]
+    assert repository.stored_providers(db, other) == ["plaid"]
 
 
 def test_forgetting_the_user_id_is_a_type_error(db):

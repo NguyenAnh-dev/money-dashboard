@@ -15,9 +15,9 @@ is the middle segment of every id it mints (see core.models.make_id):
 The two constants below are what feed that. They are module-level and NAMED
 rather than inlined at each make_id call, for three reasons:
 
-  1. The pair is the pattern, and every future adapter needs its own. The CSV
-     adapter's connection_id is one import batch; Plaid's is an Item id, which
-     arrives at runtime from the link exchange rather than being a literal.
+  1. The pair is the pattern, and every adapter needs its own. Plaid's
+     connection_id is an Item id, which arrives at runtime from the link
+     exchange rather than being a literal.
      Naming them here is what makes that shape obvious to copy.
   2. An id is a primary key. Typing "fixture" in five places is five chances
      to type "fixtures" once, and the result is not a crash -- it is a second
@@ -262,7 +262,7 @@ class FakeSource:
 
             # A TRANSFER, and as of 4.8 it SAYS SO -- see the docstring. The
             # `kind` is what analysis reads; the "Transfer" category string
-            # beside it is display text that Plaid and a CSV spell differently.
+            # beside it is display text that Plaid spells differently.
             # Anchored to the 25th, clear of the 4/12/16/20 anchors above so no
             # two recurring rows share a billing day.
             add(_posts_on(2026, month, 25), "AMEX EPAYMENT ACH PMT 1234",
