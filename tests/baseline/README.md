@@ -90,8 +90,8 @@ Three details, each load-bearing:
   substitutes `?` instead of taking the gate down. A mangled character in a diff
   is still readable — a traceback where the diff should be is not.
 - **`stderr` too**, and not for symmetry. Adapter errors interpolate row content
-  into their messages (`_clean_currency` reports the bad code, `'ÉUR'`;
-  `csv_source` names the offending cell), and tracebacks go to stderr. Without
+  into their messages (`_clean_currency` reports the bad code, `'ÉUR'`),
+  and tracebacks go to stderr. Without
   it, a sync failing on a non-ASCII merchant dies on the error *about* the
   failure, replacing a precise message with a `UnicodeEncodeError` pointing at
   the print machinery.

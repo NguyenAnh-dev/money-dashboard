@@ -38,7 +38,7 @@ def save_changes(path, modified=(), removed=()):
 
 def tracked_example(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     events = stored_events(path)
     assert len(events) == 1
@@ -108,7 +108,7 @@ def test_a_predecessor_made_ineligible_falls_back_to_the_next_earlier_charge(env
 @pytest.mark.parametrize("change", CHANGES)
 def test_a_predecessor_made_ineligible_clears_when_no_rise_remains(env, change):
     _, path = env
-    load(env, "a.csv", [(d(8), "17.99"), (d(9), "15.99"), (d(10), "17.99")])
+    load(env, "a", [(d(8), "17.99"), (d(9), "15.99"), (d(10), "17.99")])
     track(path)
     (event,) = stored_events(path)
     save_changes(path, modified=[(event[3], change)])
@@ -117,15 +117,15 @@ def test_a_predecessor_made_ineligible_clears_when_no_rise_remains(env, change):
 
 def test_a_later_decrease_keeps_the_earlier_warning_after_reconcile(env):
     path, event = tracked_example(env)
-    load(env, "b.csv", [(d(11), "15.99")])
+    load(env, "b", [(d(11), "15.99")])
     assert stored_events(path) == [event]
     assert len(increases(path)) == 1
 
 
 def test_reconcile_leaves_the_other_card_alone(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE, account="card-a")
-    load(env, "b.csv", EXAMPLE, account="card-b")
+    load(env, "a", EXAMPLE, account="card-a")
+    load(env, "b", EXAMPLE, account="card-b")
     ids = {n: i for i, n in query(path, "SELECT id, name FROM accounts")}
     track(path, account=ids["card-a"])
     track(path, account=ids["card-b"])
@@ -137,45 +137,45 @@ def test_reconcile_leaves_the_other_card_alone(env):
 
 def test_an_omitted_row_is_not_a_deletion(env):
     path, event = tracked_example(env)
-    load(env, "b.csv", [(d(8), "15.99")])
+    load(env, "b", [(d(8), "15.99")])
     assert stored_events(path) == [event]
 
 
 def test_a_new_same_day_charge_after_a_flat_one_warns_once_and_is_stable(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
     flat = [(d(11), "15.99")]
     bump = [(d(11), "17.99")]
-    load(env, "b.csv", flat)
+    load(env, "b", flat)
     assert stored_events(path) == []
-    load(env, "c.csv", bump)
+    load(env, "c", bump)
     (event,) = stored_events(path)
     assert event[2] == txn_id(path, "2026-11-12", 1799)
     assert event[3] == txn_id(path, "2026-11-12", 1599)
     assert event[4:] == ("2026-11-12", 1599, 1799)
 
-    load(env, "b.csv", flat)
-    load(env, "c.csv", bump)
+    load(env, "b", flat)
+    load(env, "c", bump)
     assert stored_events(path) == [event]
     assert len(increases(path)) == 1 and "+$2.00" in section(path)
 
 
 def test_same_day_order_within_one_import_is_statement_order(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(11), "15.99"), (d(11), "17.99")])
+    load(env, "b", [(d(11), "15.99"), (d(11), "17.99")])
     assert len(stored_events(path)) == 1
-    load(env, "c.csv", [(d(12), "17.99"), (d(12), "15.99")])
+    load(env, "c", [(d(12), "17.99"), (d(12), "15.99")])
     assert len(stored_events(path)) == 1
 
 
 def test_older_backfill_on_an_earlier_day_still_never_warns(env):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(7), "13.99"), (d(8, 5), "19.99"), (d(8), "15.99")])
+    load(env, "b", [(d(7), "13.99"), (d(8, 5), "19.99"), (d(8), "15.99")])
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 5
     assert stored_events(path) == []
 
@@ -192,8 +192,8 @@ def _make_v8(path):
 
 def test_a_tracked_v8_subscription_keeps_watching_after_upgrade(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
-    load(env, "h.csv", EXAMPLE, description="HULU")
+    load(env, "a", EXAMPLE)
+    load(env, "h", EXAMPLE, description="HULU")
     acct = account_id(path)
     conn = store.open_db(str(path))
     try:
@@ -218,7 +218,7 @@ def test_a_tracked_v8_subscription_keeps_watching_after_upgrade(env):
     observed = query(path, "SELECT merchant, count(*) FROM subscription_price_observed GROUP BY merchant")
     assert observed == [(MERCHANT, 3)]
 
-    load(env, "n.csv", [(d(11), "19.99")])
+    load(env, "n", [(d(11), "19.99")])
     (event,) = stored_events(path)
     assert event[1] == MERCHANT
     assert event[2] == txn_id(path, "2026-11-12", 1999)
@@ -229,7 +229,7 @@ def test_a_tracked_v8_subscription_keeps_watching_after_upgrade(env):
 
 def test_a_tracked_v8_subscription_with_no_history_starts_when_history_arrives(env):
     _, path = env
-    load(env, "x.csv", [(d(1), "5.00")], description="OTHER")
+    load(env, "x", [(d(1), "5.00")], description="OTHER")
     track(path, merchant=MERCHANT)
     _make_v8(path)
     conn = store.connect(str(path))
@@ -238,7 +238,7 @@ def test_a_tracked_v8_subscription_with_no_history_starts_when_history_arrives(e
     finally:
         conn.close()
     assert query(path, "SELECT count(*) FROM subscription_price_observed")[0][0] == 0
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     assert len(stored_events(path)) == 1
 
 

@@ -7,7 +7,7 @@ import sys
 
 from core import repository, store, users
 from core.money import format_money
-from import_csv import safe
+from core.text import safe
 from insights import find_recurring
 from main import account_labels
 

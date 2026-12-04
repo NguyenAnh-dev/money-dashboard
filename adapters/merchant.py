@@ -1,16 +1,12 @@
 """
 adapters/merchant.py
 --------------------
-Raw descriptor -> a merchant name that is never empty. SHARED, because more
-than one adapter now needs it and neither should own it.
+Raw descriptor -> a merchant name that is never empty.
 
-It started inside csv_source.py, where a CSV descriptor was the only thing that
-ever needed cleaning. Plaid changed that: `merchant_name` is null on roughly
-half of real rows, and the fallback is the raw `name` -- the same problem the
-CSV adapter already solved. Importing it from csv_source would have worked and
-been wrong: adapters must not depend on each other, and the error message
-("blank Description") named a CSV COLUMN, which is meaningless to a caller
-holding a Plaid payload.
+Plaid's `merchant_name` is null on roughly half of real rows, and the fallback
+is the raw `name`, which needs cleaning before it can be a grouping key. Kept
+in its own module rather than inside plaid_source.py because it is a separate
+concern from Plaid's payload shape, and adapters must not depend on each other.
 
 WHY THIS IS NOT IN core/
 It is translation, not vocabulary. `core/models.py` states that merchant is
@@ -69,8 +65,7 @@ def normalize_merchant(description: str) -> str:
         # An empty merchant violates a model invariant, and Transaction would
         # not catch it (only currency and amount are guarded). Fail at the
         # record that caused it rather than three layers up in a group keyed
-        # on "". Phrased without naming any one source's field, because both
-        # a CSV "Description" and a Plaid "name" arrive here.
+        # on "". Phrased without naming any one source's field.
         raise ValueError(
             "blank descriptor: cannot derive a merchant, and the model "
             "forbids an empty one because grouping happens on it"

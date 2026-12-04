@@ -61,10 +61,7 @@ SCHEMA_VERSION = 13
 #: Where the database lives when DB_PATH is unset.
 #:
 #: Anchored to THIS FILE (core/store.py -> project root), not to the working
-#: directory. That is a deliberate difference from csv_source.DEFAULT_PATH,
-#: which is cwd-relative and consequently only works when the app is run from
-#: the project root -- the exact trap tests/test_conformance.py has to pin
-#: CSV_PATH to avoid. A database is worse than a CSV in that situation: a wrong
+#: directory, so the app finds the same database from any directory. A wrong
 #: relative path does not raise "file not found", it CREATES an empty database
 #: wherever you happened to be standing, and the dashboard renders zero
 #: accounts as though you had never synced.
@@ -197,7 +194,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     pending           INTEGER NOT NULL DEFAULT 0,
 
     -- JSON text. Matches Transaction.raw's field(default_factory=dict): fake
-    -- and CSV rows sit at 2 bytes, Plaid rows carry kilobytes. That skew is
+    -- rows sit at 2 bytes, Plaid rows carry kilobytes. That skew is
     -- payload, not a design choice.
     --
     -- NOT symmetric on types: the encoder writes a date out as "2026-07-27"
@@ -233,8 +230,7 @@ CREATE TABLE IF NOT EXISTS meta (
     last_synced_at  TEXT
 );
 
--- One row per linked source: one Plaid Item, one CSV import batch, one
--- enrollment. The home the 5.7 scaffolding was explicitly waiting for.
+-- One row per linked source: one Plaid Item, or the fixture. The home the 5.7 scaffolding was explicitly waiting for.
 --
 -- KEYED ON (provider, connection_id), NOT on a surrogate id. That pair IS the
 -- identity -- it is the first two segments of every id the connection mints --

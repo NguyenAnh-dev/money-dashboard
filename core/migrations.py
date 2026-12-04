@@ -8,7 +8,7 @@ from core.models import Provider, SourceRef, make_id, scoped_connection_id
 
 EARLIEST_SUPPORTED_VERSION = 6
 
-USER_SCOPED_PROVIDERS = (Provider.FAKE.value, Provider.CSV.value)
+USER_SCOPED_PROVIDERS = (Provider.FAKE.value, "csv")
 
 
 class UnsupportedSchemaVersion(RuntimeError):

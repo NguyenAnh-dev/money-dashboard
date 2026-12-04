@@ -80,9 +80,9 @@ def test_to_cents_rejects_wrong_types(amount):
     ("", "USD"),
     ("-", "USD"),
     (".", "USD"),
-    # Everything below is a SOURCE FORMAT. Unwrapping it is the CSV adapter's
-    # job at step 4.4; doing it here would make every future adapter inherit
-    # one CSV dialect's conventions.
+    # Everything below is a SOURCE FORMAT. Unwrapping it is its adapter's
+    # job; doing it here would make every future adapter inherit one source's
+    # conventions.
     ("$10.99", "USD"),
     ("1,000.00", "USD"),
     ("(10.99)", "USD"),
@@ -151,8 +151,8 @@ def test_round_trip_spot_checks():
     (1234, "KWD"), (-500, "KWD"),
 ])
 def test_round_trip_cents_first(cents, currency):
-    """The other direction: cents -> text -> cents. This is the one that a CSV
-    export/import cycle will actually perform, once step 4.4 exists."""
+    """The other direction: cents -> text -> cents. This is the one a
+    text export/import cycle would perform."""
     rendered = format_money(cents, currency)
 
     # Strip only what format_money added -- the symbol or trailing code -- and

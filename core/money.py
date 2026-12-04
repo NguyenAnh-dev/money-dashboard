@@ -41,9 +41,8 @@ def minor_units(currency: str) -> int:
 #: Decimal() alone is not a validator -- it happily accepts "NaN", "Infinity",
 #: "1E+3" and surrounding whitespace, none of which is a bank amount. Anything
 #: fancier than this pattern (a '$', a comma, "(12.34)" for negative) is a
-#: *source format*, and unwrapping it is the CSV adapter's job at step 4.4;
-#: doing it here would mean every future adapter silently inherits one CSV
-#: dialect's conventions.
+#: *source format*, and unwrapping it is its adapter's job; doing it here would
+#: mean every future adapter silently inherits one source's conventions.
 _AMOUNT_RE = re.compile(r"^[+-]?\d+(\.\d+)?$")
 
 

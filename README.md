@@ -1,9 +1,10 @@
 # Money dashboard
 
-A local, offline subscription tracker. It reads a bank statement CSV, finds
-monthly recurring charges, warns when a tracked charge goes up, and estimates
-the next renewal. Everything stays in a SQLite file on your machine. No Plaid
-account or network access is needed.
+A local subscription tracker fed by Plaid. It syncs your bank transactions
+through Plaid, finds monthly recurring charges, warns when a tracked charge
+goes up, and estimates the next renewal. Everything is stored in a SQLite file
+on your machine. A built-in sample data set lets you try it offline, with no
+Plaid account and no network access.
 
 ## Install
 
@@ -67,48 +68,22 @@ export DB_PATH=demo.db
 ```
 
 Every command below reads that file. Delete `demo.db` to start over, and
-choose another name if it already exists. Statements (`*.csv`) are also
-ignored by git, except `fixtures/bank_export.csv`.
+choose another name if it already exists.
 
-## CSV conventions
+## Try it: from a sync to an acknowledged warning
 
-- Header row with `Date`, `Description`, `Amount`. An optional `Currency`
-  column must be blank or `USD`; non-USD is rejected. Only USD is supported.
-- Dates are `MM/DD/YYYY`.
-- **Sign:** a negative amount is money leaving the account (a charge); a
-  positive amount is money coming in (a credit such as payroll or a refund).
-- Amounts may use `$`, commas and a `USD` marker. Malformed rows fail the whole
-  import with a row number, and nothing is saved.
-- CSVs carry no balance, so balances show as unknown and are left out of net
-  worth.
-
-## Try it: from a statement to an acknowledged warning
-
-1. Create `netflix.csv` (synthetic data):
+1. **Sync** the built-in sample data. With `DATA_SOURCE` unset, `sync.py`
+   reads the offline fixture (`adapters/fake.py`): three months of synthetic
+   transactions in which Netflix goes from $15.49 to $17.99. Syncing again
+   adds nothing new.
 
    ```
-   Date,Description,Amount
-   08/12/2026,NETFLIX.COM,-15.99
-   09/12/2026,NETFLIX.COM,-15.99
-   10/12/2026,NETFLIX.COM,-17.99
+   python sync.py
    ```
 
-2. **Preview** without saving: run the import and answer `n`. The database is
-   not opened.
-
-   ```
-   python import_csv.py netflix.csv --account netflix-card
-   ```
-
-3. **Import**. `--yes` skips the question. Re-importing the same file adds
-   nothing new.
-
-   ```
-   python import_csv.py netflix.csv --account netflix-card --yes
-   ```
-
-4. **Review** candidates. The line ends with `[id: ...]`, the stored account
-   id that the next commands need. Copy it as `ACCOUNT_ID`.
+2. **Review** candidates. Each line ends with `[id: ...]`, the stored account
+   id that the next commands need. Copy the id on the Netflix line as
+   `ACCOUNT_ID`.
 
    ```
    python subscriptions.py list
@@ -116,15 +91,15 @@ ignored by git, except `fixtures/bank_export.csv`.
 
    A candidate needs charges in at least 3 different months on one account.
 
-5. **Track** it. Only tracked subscriptions raise price warnings and renewal
+3. **Track** it. Only tracked subscriptions raise price warnings and renewal
    estimates.
 
    ```
    python subscriptions.py track --account ACCOUNT_ID --merchant Netflix
    ```
 
-6. **Warnings.** After tracking, this prints
-   `2026-10-12  Netflix  $15.99 -> $17.99 ...  [event: TOKEN]`, and the
+4. **Warnings.** After tracking, this prints
+   `2026-07-13  Netflix  $15.49 -> $17.99 ...  [event: TOKEN]`, and the
    dashboard shows a Price Increases table.
 
    ```
@@ -132,7 +107,7 @@ ignored by git, except `fixtures/bank_export.csv`.
    python main.py
    ```
 
-7. **Acknowledge** with the `TOKEN` from the event:
+5. **Acknowledge** with the `TOKEN` from the event:
 
    ```
    python subscriptions.py acknowledge --event TOKEN
@@ -140,14 +115,14 @@ ignored by git, except `fixtures/bank_export.csv`.
 
    The warning is now cleared. A later, higher charge raises a new warning.
 
-8. **Reopen from a fresh terminal.** `DB_PATH` only lasts for the terminal
+6. **Reopen from a fresh terminal.** `DB_PATH` only lasts for the terminal
    session that set it. A new terminal that skips this setup opens the
    default `money.db` instead of your demo database and will not show the
    demo. So in the new terminal:
 
    - Go back to the repository root.
    - Activate the virtual environment again (see Install).
-   - Set `DB_PATH` to the same disposable file you imported into, using your
+   - Set `DB_PATH` to the same disposable file you synced into, using your
      shell's command from "Where data lives" (for example
      `$env:DB_PATH = "demo.db"` in PowerShell,
      `set "DB_PATH=demo.db"` in Command Prompt, or
@@ -178,19 +153,40 @@ acknowledgements. A dismissed subscription must be restored before it can be
 tracked. Tracking it again starts a fresh watch, so the latest rise can warn
 again.
 
+## Connect a bank (Plaid sandbox)
+
+This project only runs against Plaid's sandbox. Copy `.env.example` to `.env`,
+fill in `PLAID_CLIENT_ID` and `PLAID_SECRET` from your Plaid dashboard, then
+get an access token once:
+
+```
+python scripts/get_plaid_token.py
+```
+
+Put the printed `PLAID_ACCESS_TOKEN` and `PLAID_ITEM_ID` into `.env`, set
+`DATA_SOURCE=plaid` there, and sync:
+
+```
+python sync.py
+python main.py
+```
+
+The token is a standing read grant to the linked account, so keep `.env` out
+of version control (it is already ignored by git).
+
 ## When warnings and estimates appear
 
 - **First tracking:** the newest eligible charge is compared with the
   eligible charge just before it. It warns only if it is higher. An older
   increase alone (for example 15.99, 15.99, 17.99, 17.99) does not warn.
-- **Later imports:** tracking stores a date cutoff, the latest charge date
+- **Later syncs:** tracking stores a date cutoff, the latest charge date
   already seen. A newly observed charge dated before the cutoff is backfill
   and never warns. A newly observed charge dated on or after the cutoff,
   including exactly on it, is compared with the charge before it and warns if
   higher.
 - Upcoming renewals cover tracked subscriptions due from today through seven
   days ahead, using the usual billing day and latest amount. If the expected
-  date passes with no new charge, the dashboard says to import updated history.
+  date passes with no new charge, the dashboard says to sync for newer history.
   The demo dates are in the past, so its renewal row shows that message.
 - Credits, pending charges and transfers are not treated as subscription
   charges.
@@ -203,6 +199,6 @@ python tests/check_baseline.py
 ```
 
 Both use synthetic data and need no credentials. Further notes are in
-[docs/](docs/) (for example [CSV_IMPORT.md](docs/CSV_IMPORT.md),
+[docs/](docs/) (for example
 [SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md), [PRICE_INCREASES.md](docs/PRICE_INCREASES.md),
 [RENEWALS.md](docs/RENEWALS.md)).

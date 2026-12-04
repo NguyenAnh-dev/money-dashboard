@@ -33,7 +33,7 @@ def stored(path):
 
 def test_acknowledging_clears_the_warning_and_twice_is_harmless(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [warning] = increases(path)
     assert "+$2.00" in section(path)
@@ -56,16 +56,16 @@ def section_or_empty(path):
 
 def test_it_stays_cleared_after_reopen_and_reimport_and_a_later_rise_is_separate(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [first] = increases(path)
     ack(capsys, path, first.charge_id)
 
-    load(env, "a.csv", EXAMPLE)
-    load(env, "b.csv", [(d(11), "17.99")])
+    load(env, "a", EXAMPLE)
+    load(env, "b", [(d(11), "17.99")])
     assert increases(path) == []
 
-    load(env, "c.csv", [(d(12), "19.99")])
+    load(env, "c", [(d(12), "19.99")])
     [second] = increases(path)
     assert second.charge_id != first.charge_id
     assert (second.old_cents, second.new_cents) == (1799, 1999)
@@ -79,9 +79,9 @@ def test_it_stays_cleared_after_reopen_and_reimport_and_a_later_rise_is_separate
 
 def test_acknowledging_one_event_leaves_another_open(env, capsys):
     _, path = env
-    load(env, "a.csv", FLAT3)
+    load(env, "a", FLAT3)
     track(path)
-    load(env, "b.csv", [(d(11), "17.99"), (d(12), "19.99")])
+    load(env, "b", [(d(11), "17.99"), (d(12), "19.99")])
     first, second = increases(path)[::-1]
     ack(capsys, path, first.charge_id)
     assert [w.charge_id for w in increases(path)] == [second.charge_id]
@@ -89,7 +89,7 @@ def test_acknowledging_one_event_leaves_another_open(env, capsys):
 
 def test_unknown_charge_wrong_account_and_untracked_are_refused(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     assert ack(capsys, path, "nope")[0] == 1
@@ -101,7 +101,7 @@ def test_unknown_charge_wrong_account_and_untracked_are_refused(env, capsys):
 
 def test_dismiss_hides_the_open_warning_and_blocks_acknowledgement(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     acct = account_id(path)
@@ -118,7 +118,7 @@ def test_dismiss_hides_the_open_warning_and_blocks_acknowledgement(env, capsys):
 
 def test_restore_after_acknowledging_starts_fresh(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     ack(capsys, path, w.charge_id)
@@ -133,7 +133,7 @@ def test_restore_after_acknowledging_starts_fresh(env, capsys):
 def test_a_restore_between_the_check_and_the_write_cannot_be_acknowledged(
         env, monkeypatch):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     acct = account_id(path)
@@ -162,7 +162,7 @@ def test_a_restore_between_the_check_and_the_write_cannot_be_acknowledged(
 def test_the_printed_selector_acknowledges_a_merchant_with_hidden_characters(
         env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE, description="NET\u202EFLIX.COM")
+    load(env, "a", EXAMPLE, description="NET\u202EFLIX.COM")
     merchant = query(path, "SELECT DISTINCT merchant FROM transactions")[0][0]
     assert "\u202E" in merchant
     track(path, merchant=merchant)
@@ -186,7 +186,7 @@ def test_a_selector_with_an_unpaired_surrogate_is_rejected_cleanly(env, capsys):
     import json
 
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     acct = account_id(path)
@@ -206,7 +206,7 @@ def test_a_selector_with_an_unpaired_surrogate_is_rejected_cleanly(env, capsys):
 
 def test_warnings_command_lists_only_open_ones(env, capsys):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     code, out, _ = cli(capsys, "warnings")
@@ -217,7 +217,7 @@ def test_warnings_command_lists_only_open_ones(env, capsys):
 
 def test_another_user_cannot_acknowledge(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     [w] = increases(path)
     conn = store.open_db(str(path))

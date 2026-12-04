@@ -9,10 +9,10 @@ import pytest
 
 import main as app
 from adapters import merchant as merchant_module
-from adapters.csv_source import CsvAccount, CsvSource, ParsedRow
 from adapters.plaid_source import to_account as plaid_account
 from adapters.merchant import normalize_merchant
 from core.models import Account, AccountType, Provider, SourceRef, make_id
+from tests.plaid_seed import StaticPlaidSource
 from tests.test_price_increases import (
     EXAMPLE, env, load, query, render, track,
 )
@@ -20,15 +20,12 @@ from tests.test_render import _render, _seed
 from core import repository, store, users
 
 
-def csv_source(name, rows, balance=0):
-    return CsvSource(rows=[ParsedRow(date.fromisoformat(d), desc, cents)
-                           for d, desc, cents in rows],
-                     account=CsvAccount(provider_id=name, name=name,
-                                        balance_cents=balance),
-                     connection_id=f"conn-{name}")
+def plaid_source(name, rows, balance=None):
+    return StaticPlaidSource(name, rows, balance_cents=balance,
+                             item_id=f"conn-{name}")
 
 
-def seed_csv(path, *sources):
+def seed_sources(path, *sources):
     accounts, transactions = [], []
     for source in sources:
         accounts += source.fetch_accounts()
@@ -44,7 +41,7 @@ def known_account(balance_cents, name="Savings"):
 
 def test_credit_and_charge_are_labelled_in_plain_text(tmp_path, monkeypatch):
     path = tmp_path / "t.db"
-    seed_csv(path, csv_source("card", [
+    seed_sources(path, plaid_source("card", [
         ("2026-07-01", "ACME CORP PAYROLL", 230000 * -1),
         ("2026-07-02", "SAFEWAY #1", 5000),
     ]))
@@ -56,21 +53,19 @@ def test_credit_and_charge_are_labelled_in_plain_text(tmp_path, monkeypatch):
     assert "$2300.00" in payroll and "$50.00" in safeway
 
 
-def test_csv_only_account_shows_unknown_balance_and_unavailable_net_worth(
+def test_account_without_a_reported_balance_shows_unknown_and_unavailable_net_worth(
         tmp_path, monkeypatch):
     path = tmp_path / "t.db"
-    seed_csv(path, csv_source("card", [("2026-07-02", "SAFEWAY #1", 5000)],
-                              balance=777700))
+    seed_sources(path, plaid_source("card", [("2026-07-02", "SAFEWAY #1", 5000)]))
     out = _render(path, monkeypatch)
     assert "unknown" in out
     assert "unavailable" in out
     assert "Excluded (balance unknown): card" in out
-    assert "$7777.00" not in out
 
 
 def test_known_zero_balance_is_shown_as_zero_not_unknown(tmp_path, monkeypatch):
     path = tmp_path / "t.db"
-    seed_csv(path)
+    seed_sources(path)
     _seed(path, [known_account(0)], [])
     out = _render(path, monkeypatch)
     assert "$0.00" in out
@@ -81,24 +76,24 @@ def test_known_zero_balance_is_shown_as_zero_not_unknown(tmp_path, monkeypatch):
 def test_mixed_balances_subtotal_names_included_and_excluded(
         tmp_path, monkeypatch):
     path = tmp_path / "t.db"
-    csv = csv_source("card", [("2026-07-02", "SAFEWAY #1", 5000)],
-                     balance=999900)
-    accounts = [known_account(250000)] + csv.fetch_accounts()
-    _seed(path, accounts, csv.fetch_transactions().added)
+    source = plaid_source("card", [("2026-07-02", "SAFEWAY #1", 5000)])
+    accounts = [known_account(250000)] + source.fetch_accounts()
+    _seed(path, accounts, source.fetch_transactions().added)
     out = _render(path, monkeypatch)
     assert "Net Worth (known balances only)" in out
-    assert "$2500.00" in out and "$12499.00" not in out
+    assert "$2500.00" in out
     assert "Included: Savings" in out
     assert "Excluded (balance unknown): card" in out
 
 
 def test_empty_states_tell_a_new_user_what_to_do(tmp_path, monkeypatch):
     absent = _render(tmp_path / "absent.db", monkeypatch)
-    assert "import_csv.py FILE --account ACCOUNT_ID" in absent
+    assert "import_csv.py" not in absent
     assert "python sync.py" in absent
+    assert "scripts/get_plaid_token.py" in absent
 
     path = tmp_path / "t.db"
-    seed_csv(path, csv_source("card", [
+    seed_sources(path, plaid_source("card", [
         ("2026-06-12", "NETFLIX.COM", 1599),
         ("2026-07-12", "NETFLIX.COM", 1599),
     ]))
@@ -113,7 +108,7 @@ def test_empty_states_tell_a_new_user_what_to_do(tmp_path, monkeypatch):
 
 def test_increase_comes_before_subscriptions_before_accounts(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     out = render(path)
     price = out.index("Price Increases")
@@ -125,10 +120,10 @@ def test_increase_comes_before_subscriptions_before_accounts(env):
 
 
 def test_netflix_descriptor_normalises_without_moving_ids(monkeypatch):
-    rows = [ParsedRow(date(2026, 8, 12), "NETFLIX.COM", 1599)]
+    rows = [(date(2026, 8, 12), "NETFLIX.COM", 1599)]
 
     def ids():
-        source = CsvSource(rows=rows, connection_id="c")
+        source = StaticPlaidSource("card", rows, item_id="c")
         return [(t.id, t.name, t.merchant)
                 for t in source.fetch_transactions().added]
 
@@ -146,10 +141,10 @@ def test_reimport_updates_the_stored_merchant_in_place(env):
     _, path = env
     with pytest.MonkeyPatch.context() as patch:
         patch.delitem(merchant_module.MERCHANT_PREFIXES, "NETFLIX")
-        load(env, "a.csv", EXAMPLE)
+        load(env, "a", EXAMPLE)
     before = query(path, "SELECT id, name, merchant FROM transactions ORDER BY id")
     assert {m for _, _, m in before} == {"Netflix.Com"}
-    load(env, "b.csv", EXAMPLE)
+    load(env, "b", EXAMPLE)
     after = query(path, "SELECT id, name, merchant FROM transactions ORDER BY id")
     assert len(after) == 3
     assert [(i, n) for i, n, _ in after] == [(i, n) for i, n, _ in before]
@@ -179,7 +174,7 @@ def test_all_known_balances_keep_the_plain_net_worth_panel(tmp_path, monkeypatch
     assert "unknown" not in out and "Excluded" not in out
 
 
-def test_csv_only_and_missing_plaid_balances_are_unknown_in_the_renderer(
+def test_missing_plaid_balances_are_unknown_in_the_renderer(
         tmp_path, monkeypatch):
     path = tmp_path / "t.db"
     plaid = plaid_account(plaid_raw("Brokerage", None, "investment", "brokerage"), "item")
@@ -217,9 +212,9 @@ def _load_accounts(path):
 def test_net_worth_panel_labels_cannot_forge_lines(tmp_path, monkeypatch):
     path = tmp_path / "t.db"
     hostile = "Card" + chr(10) + "Excluded (balance unknown): X" + chr(27) + "[31m"
-    csv = csv_source(hostile, [("2026-07-02", "SAFEWAY #1", 5000)])
-    _seed(path, [known_account(100)] + csv.fetch_accounts(),
-          csv.fetch_transactions().added)
+    source = plaid_source(hostile, [("2026-07-02", "SAFEWAY #1", 5000)])
+    _seed(path, [known_account(100)] + source.fetch_accounts(),
+          source.fetch_transactions().added)
     out = _render(path, monkeypatch)
     panel = out.split("Net Worth (known balances only)")[1].split("Spending")[0]
     assert chr(27) not in out
@@ -233,7 +228,7 @@ def test_net_worth_panel_labels_cannot_forge_lines(tmp_path, monkeypatch):
 def test_alerts_come_first_and_tracked_precedes_a_higher_priced_candidate(
         tmp_path, monkeypatch):
     path = tmp_path / "t.db"
-    csv = csv_source("card", [
+    source = plaid_source("card", [
         ("2026-08-12", "NETFLIX.COM", 1599),
         ("2026-09-12", "NETFLIX.COM", 1599),
         ("2026-10-12", "NETFLIX.COM", 1799),
@@ -241,7 +236,7 @@ def test_alerts_come_first_and_tracked_precedes_a_higher_priced_candidate(
         ("2026-09-03", "BIGGYM MEMBERSHIP", 9999),
         ("2026-10-03", "BIGGYM MEMBERSHIP", 9999),
     ])
-    seed_csv(path, csv)
+    seed_sources(path, source)
     conn = store.open_db(str(path))
     try:
         user = users.ensure_local_user(conn)
@@ -266,3 +261,20 @@ def test_alerts_come_first_and_tracked_precedes_a_higher_priced_candidate(
     assert "(tracked)" not in section[candidate:]
     assert "+$2.00" in out[increases:renewals]
     assert "2026-11-12" in out[renewals:recurring]
+
+
+def test_account_name_renders_as_literal_text(env):
+    _, path = env
+    names = ["[/bold]", "card:smile:"]
+    for name in names:
+        load(env, "a", EXAMPLE, account=name)
+
+    rendered = render(path)
+    for name in names:
+        assert name in rendered
+    assert "\U0001F604" not in rendered
+
+    stored = [r[0] for r in query(path, "SELECT id FROM accounts")]
+    assert len(stored) == 2
+    for name in names:
+        assert any(s.endswith(":" + name.replace(":", "%3A")) for s in stored)

@@ -45,19 +45,12 @@ ROOT = Path(__file__).resolve().parent.parent
 # data_source.get_*, so DATA_SOURCE has no say in what gets tested -- but it is
 # pinned anyway, because an adapter is free to consult it and a test that
 # quietly changes meaning based on the shell it ran in is worse than no test.
-#
-# CSV_PATH is the one that actually bites: CsvSource() falls back to the
-# RELATIVE "fixtures/bank_export.csv", so a bare CsvSource() only works when
-# pytest happens to be invoked from the project root. Pinning an absolute path
-# here is what lets ALL_SOURCES stay a plain list of no-argument constructors.
 # ---------------------------------------------------------------------------
 
 os.environ["DATA_SOURCE"] = "fake"
-os.environ["CSV_PATH"] = str(ROOT / "fixtures" / "bank_export.csv")
 
 import json                                        # noqa: E402
-from adapters.csv_source import CsvSource          # noqa: E402  (after the pins)
-from adapters.fake import FakeSource               # noqa: E402
+from adapters.fake import FakeSource               # noqa: E402  (after the pin)
 from adapters.plaid_source import (                # noqa: E402
     to_account,
     to_transaction,
@@ -83,11 +76,11 @@ from insights import find_recurring                # noqa: E402  (after the pins
 #: source arrives already covered by the full contract.
 #:
 #: Instances, not classes, because constructor shapes differ: FakeSource takes
-#: nothing, CsvSource takes a path and an account, PlaidSource an access token.
+#: nothing, PlaidSource an access token.
 #: The list is the one place that knows how to build each one.
 #:
 #: PLAID BROKE THE "ADD ONE ENTRY" PROMISE, and it is worth saying why rather
-#: than quietly working around it. FakeSource and CsvSource are pure: same
+#: than quietly working around it. FakeSource is pure: same
 #: input, same output, no setup. PlaidSource needs credentials, a network, and
 #: a token from a multi-step handshake, so it cannot simply be constructed here
 #: and run. It participates as TWO entries instead:
@@ -136,7 +129,7 @@ class RecordedPlaidSource:
 
 PLAID_FIXTURE = ROOT / "fixtures" / "plaid_sandbox.json"
 
-ALL_SOURCES = [FakeSource(), CsvSource()]
+ALL_SOURCES = [FakeSource()]
 
 if PLAID_FIXTURE.exists():
     ALL_SOURCES.append(RecordedPlaidSource(PLAID_FIXTURE))
@@ -249,7 +242,7 @@ def test_connection_is_stable_across_calls(source):
 @parametrized
 def test_a_cursorless_source_ignores_a_cursor_it_is_given(source):
     """`fetch_transactions(cursor)` is on the contract for every adapter, but
-    only Plaid can resume. Fake and CSV must return complete current state
+    only Plaid can resume. The fixture must return complete current state
     regardless of what they are handed -- silently returning nothing because a
     caller passed a token they do not understand would look exactly like a
     source with no new data.
@@ -312,7 +305,7 @@ def test_added_and_modified_do_not_overlap(source):
 @parametrized
 def test_the_cursor_is_a_string_or_none(source):
     """`None` means "this source has no resume token", which is the honest
-    answer for a CSV and for the fixture: both hand back complete current state
+    answer for the fixture: it hands back complete current state
     on every fetch, so there is nothing to resume from. An empty string would
     read as a real cursor and resume from the beginning of time."""
     cursor = source.fetch_transactions().cursor
@@ -322,8 +315,7 @@ def test_the_cursor_is_a_string_or_none(source):
 
 @parametrized
 def test_a_complete_state_source_reports_nothing_removed(source):
-    """FakeSource and CsvSource cannot know about removal -- a shorter file is
-    indistinguishable from a shorter export -- so they must not claim to. The
+    """FakeSource cannot know about removal, so it must not claim to. The
     recorded Plaid payload has no `removed` array either.
 
     This is the deletion question from CLAUDE.md, narrowed to what the contract
@@ -353,8 +345,8 @@ def test_account_ids_are_unique(source):
 def test_transaction_ids_are_unique_and_non_empty(source):
     """Uniqueness is what makes a re-sync an upsert instead of a duplicate.
 
-    Note this is the assertion the CSV duplicate-row minter exists to keep
-    true: two genuinely identical rows would otherwise hash to one id.
+    Note this is the assertion the fixture's duplicate-row minter exists to
+    keep true: two genuinely identical rows would otherwise hash to one id.
     """
     ids = [t.id for t in _transactions(source)]
     assert all(ids), "every transaction needs a non-empty id"
@@ -590,9 +582,8 @@ def _all_ids(source) -> set[str]:
 def test_no_id_collides_between_adapters():
     """Invariant 3, checked as the property it actually is.
 
-    Two sources CAN mint the same provider_id -- the fixture and the CSV both
-    hash content with the same algorithm, so a genuine digest collision is not
-    absurd. Namespacing is what makes it harmless, and that is what this
+    Two sources CAN mint the same provider_id. Namespacing is what makes it
+    harmless, and that is what this
     asserts: not that the digests differ, but that the full ids cannot meet.
     """
     ids = [_all_ids(source) for source in ALL_SOURCES]
@@ -694,7 +685,7 @@ def test_escape_segment_rejects_empty(segment):
 
 def test_make_id_rejects_a_blank_connection_id():
     with pytest.raises(ValueError, match="must not be empty"):
-        make_id(SourceRef(Provider.CSV, provider_id="row_1", connection_id=""))
+        make_id(SourceRef(Provider.FAKE, provider_id="row_1", connection_id=""))
 
 
 # ---------------------------------------------------------------------------
@@ -787,9 +778,9 @@ def test_require_int_cents_rejects_everything_that_is_not_an_int(value):
 def test_the_model_actually_enforces_those_guards_on_construction():
     """The guards matter only if `__post_init__` runs them. Pinned through a
     real Transaction so a refactor that drops the call is caught here."""
-    ref = SourceRef(Provider.CSV, provider_id="row_1", connection_id="batch")
+    ref = SourceRef(Provider.FAKE, provider_id="row_1", connection_id="batch")
     kwargs = dict(
-        id=make_id(ref), source=ref, account_id="csv:batch:acct",
+        id=make_id(ref), source=ref, account_id="fake:batch:acct",
         date=date(2026, 5, 1), name="RAW", merchant="M", category="C",
     )
 

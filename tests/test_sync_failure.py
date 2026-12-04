@@ -195,3 +195,21 @@ def test_success_still_saves_every_connection(tmp_path, monkeypatch):
         txns, accts, cursor = _state(cid)
         assert len(txns) == 1 and len(accts) == 1
         assert cursor == f"cursor-{cid}-v1"
+
+
+def test_no_argument_sync_still_syncs_the_configured_source(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = tmp_path / "configured.db"
+    monkeypatch.setenv("DB_PATH", str(path))
+    monkeypatch.setenv("DATA_SOURCE", "fake")
+
+    runs = sync_module.sync()
+
+    assert len(runs) == 1
+    assert runs[0].connection.provider.value == "fake"
+    con = sqlite3.connect(path)
+    try:
+        assert con.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] > 0
+    finally:
+        con.close()

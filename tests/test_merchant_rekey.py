@@ -30,7 +30,7 @@ def legacy_db(env, rows=EXAMPLE):
     _, path = env
     with pytest.MonkeyPatch.context() as patch:
         patch.delitem(merchant_module.MERCHANT_PREFIXES, "NETFLIX")
-        load(env, "legacy.csv", rows)
+        load(env, "legacy", rows)
     assert {m for (m,) in query(path, "SELECT merchant FROM transactions")} == {LEGACY}
     return path
 
@@ -80,7 +80,7 @@ def test_legacy_tracked_state_and_open_warning_survive_a_full_reimport(env):
     assert before.merchant == LEGACY
     downgrade(path)
 
-    load(env, "again.csv", EXAMPLE)
+    load(env, "again", EXAMPLE)
 
     [after] = increases(path)
     assert (after.merchant, after.charge_id, after.date,
@@ -114,7 +114,7 @@ def test_dismissed_candidate_stays_hidden_after_migration_and_reimport(env):
     assert "Netflix" not in recurring_section(path)
     downgrade(path)
 
-    load(env, "again.csv", EXAMPLE)
+    load(env, "again", EXAMPLE)
 
     assert query(path, "SELECT merchant, decision FROM subscription_decisions") == [
         ("Netflix", "dismissed")]
@@ -129,7 +129,7 @@ def test_acknowledged_increase_does_not_reappear_after_reimport_and_retrack(env)
     assert increases(path) == []
     downgrade(path)
 
-    load(env, "again.csv", EXAMPLE)
+    load(env, "again", EXAMPLE)
     track(path, "Netflix")
 
     assert increases(path) == []
@@ -151,7 +151,7 @@ def test_acknowledgement_survives_and_a_later_increase_is_independent(env):
     first = acknowledge_open(path, LEGACY)
     downgrade(path)
 
-    load(env, "later.csv", [(d(10), "17.99"), (d(11), "19.99")])
+    load(env, "later", [(d(10), "17.99"), (d(11), "19.99")])
 
     [second] = increases(path)
     assert second.charge_id != first.charge_id
@@ -169,7 +169,7 @@ def test_partial_reimport_does_not_split_old_and_new_charges(env):
     [original] = increases(path)
     downgrade(path)
 
-    load(env, "tail.csv", [(d(10), "17.99"), (d(11), "17.99")])
+    load(env, "tail", [(d(10), "17.99"), (d(11), "17.99")])
 
     assert keys(path, "transactions") == {"Netflix"}
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 4
@@ -274,7 +274,7 @@ def earlier_build_reimport(env, acknowledged):
     legacy_db(env)
     track(path, LEGACY)
     first = acknowledge_open(path, LEGACY) if acknowledged else None
-    load(env, "earlier-build.csv", EXAMPLE)
+    load(env, "earlier-build", EXAMPLE)
     assert keys(path, "transactions") == {"Netflix"}
     assert keys(path, "subscription_decisions") == {LEGACY}
     return path, first
@@ -313,7 +313,7 @@ def test_dismissed_decision_survives_when_every_row_was_reimported_first(env):
     _, path = env
     legacy_db(env)
     decide(path, LEGACY, "dismissed", "2026-09-01T00:00:00")
-    load(env, "earlier-build.csv", EXAMPLE)
+    load(env, "earlier-build", EXAMPLE)
     assert keys(path, "subscription_decisions") == {LEGACY}
 
     migrate(path)
@@ -452,9 +452,9 @@ def test_same_day_order_is_kept_when_two_ledgers_are_merged(env):
     _, path = env
     with pytest.MonkeyPatch.context() as patch:
         patch.delitem(merchant_module.MERCHANT_PREFIXES, "NETFLIX")
-        load(env, "a.csv", [(d(9), "10.00")])
-        load(env, "b.csv", [(d(10), "12.00")])
-        load(env, "c.csv", [(d(10), "15.00")])
+        load(env, "a", [(d(9), "10.00")])
+        load(env, "b", [(d(10), "12.00")])
+        load(env, "c", [(d(10), "15.00")])
     ids = {cents: i for i, cents in query(
         path, "SELECT id, amount_cents FROM transactions")}
     ten, twelve, fifteen = ids[1000], ids[1200], ids[1500]
@@ -485,7 +485,7 @@ def test_same_day_order_is_kept_when_two_ledgers_are_merged(env):
            "FROM subscription_price_increases")
     assert query(path, sql) == expected
 
-    load(env, "again.csv", [(d(9), "10.00"), (d(10), "12.00"), (d(10), "15.00")])
+    load(env, "again", [(d(9), "10.00"), (d(10), "12.00"), (d(10), "15.00")])
 
     assert query(path, sql) == expected
     assert [w.charge_id for w in increases(path)] == [twelve]

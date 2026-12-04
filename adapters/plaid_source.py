@@ -1,7 +1,7 @@
 """
 adapters/plaid_source.py
 ------------------------
-Plaid, as an ADAPTER. Same contract as fake.py and csv_source.py:
+Plaid, as an ADAPTER, and the only real data source. Same contract as fake.py:
 `fetch_accounts()` / `fetch_transactions()` returning core.models types, and
 nothing above this layer learns the data came over a network.
 
@@ -18,7 +18,7 @@ any machine, with no credentials. The alternative (assertions that only run
 when someone exports a token) is a contract that is enforced approximately
 never, which is the same as no contract.
 
-WHAT PLAID GIVES YOU THAT A CSV DOES NOT, and what it takes away:
+WHAT PLAID GIVES YOU, and what it takes away:
 
     id        -> ITS OWN. `transaction_id` / `account_id` are stable, so this
                  adapter never touches adapters/fingerprint.py. See the note on
@@ -27,8 +27,7 @@ WHAT PLAID GIVES YOU THAT A CSV DOES NOT, and what it takes away:
     merchant  -> `merchant_name`, WHEN IT IS NOT NULL. It is null on about half
                  of real rows, so the raw `name` still goes through the shared
                  normalizer. This is not an edge case; it is the common path.
-    category  -> `personal_finance_category.primary`, a real taxonomy rather
-                 than the CSV's "Uncategorized".
+    category  -> `personal_finance_category.primary`, a real taxonomy.
     balance   -> a real balance, not a placeholder zero.
     amounts   -> FLOATS. `110.0`, `6.33`. Every one of them, on both accounts
                  and transactions. See `_to_cents` for why that is the most
@@ -160,9 +159,9 @@ KINDS: dict[str, TransactionKind] = {
     "BANK_FEES":      TransactionKind.FEE,
 }
 
-#: What a transaction with no `personal_finance_category` becomes. Same choice
-#: the CSV adapter makes: the provider did not say, and inventing one from the
-#: descriptor is a guess dressed as a fact.
+#: What a transaction with no `personal_finance_category` becomes. The provider
+#: did not say, and inventing one from the descriptor is a guess dressed as a
+#: fact.
 UNCATEGORIZED = "Uncategorized"
 
 #: Plaid's default when an account reports no currency. Applied ONLY when both
@@ -358,10 +357,10 @@ def category_of(raw: dict) -> str:
     THIS FUNCTION LOOKS LIKE IT SOLVES THE TRANSFER PROBLEM AND DOES NOT, which
     is what 4.8 acted on. Plaid does tag transfers -- TRANSFER_IN and
     TRANSFER_OUT -- but they arrive here as the strings "Transfer In" and
-    "Transfer Out", while the fake fixture writes the literal "Transfer" and a
-    CSV writes "Uncategorized". Three sources, three spellings of one idea, so
-    keying behaviour off the category STRING works on the fixture and quietly
-    fails on the other two. That is why `kind` is a real enum field each adapter
+    "Transfer Out", while the fake fixture writes the literal "Transfer". Two
+    sources, two spellings of one idea, so keying behaviour off the category
+    STRING works on the fixture and quietly fails on Plaid. That is why `kind`
+    is a real enum field each adapter
     sets deliberately -- see `kind_of` below, and note it reads Plaid's RAW
     constants rather than the display text this function returns.
     """
@@ -443,8 +442,8 @@ def to_account(raw: dict, item_id: str) -> Account:
     current = balances.get("current")
     if current is None:
         # Plaid can omit `current` for some investment accounts. Zero is the
-        # honest placeholder -- the same choice CsvAccount makes -- because
-        # inventing one from `available` would render as a real balance.
+        # honest placeholder, because inventing one from `available` would
+        # render as a real balance.
         balance_cents = 0
     else:
         balance_cents = _balance_to_cents(current, currency)
@@ -483,10 +482,10 @@ def to_transaction(raw: dict, item_id: str) -> Transaction:
     """One Plaid transaction dict -> Transaction.
 
     NO SIGN FLIP. Plaid already uses our convention -- positive means money
-    left the account -- which makes this the one adapter where the amount is
-    passed through as-is. `csv_source.SIGN = -1` exists because an OFX-style
-    export disagrees; writing a flip here out of symmetry would invert every
-    row, and the symptom is silent: spending and income simply swap places.
+    left the account -- so the amount is passed through as-is. OFX-style bank
+    exports use the opposite sign, and writing a flip here by analogy would
+    invert every row, and the symptom is silent: spending and income simply
+    swap places.
 
     IDS ARE PLAID'S OWN. `transaction_id` is stable and globally unique, so
     nothing here goes near adapters/fingerprint.py -- the content hash exists
@@ -759,8 +758,7 @@ class PlaidSource:
         end and neither is a short one -- /transactions/sync paginates on its
         own schedule, and stopping early silently truncates the statement.
 
-        Sorted by date on the way out, matching what the other two adapters
-        hand back, so `test_two_fetches_produce_identical_ids` compares a
+        Sorted by date on the way out, matching what fake.py hands back, so `test_two_fetches_produce_identical_ids` compares a
         stable order rather than whatever order the pages happened to arrive in.
 
         THE CURSOR IS NOW APPLIED (5.8). Passing one resumes from that point, so

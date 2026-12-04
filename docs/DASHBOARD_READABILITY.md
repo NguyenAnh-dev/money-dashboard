@@ -3,10 +3,10 @@
 ## Layout (`main.py`)
 
 1. Price Increases, then Upcoming Renewals. When both are empty one line says so ("No price increases or upcoming renewals").
-2. Recurring Charges: tracked subscriptions first, then candidates; dismissed ones are hidden. With nothing to show, the screen says a subscription needs charges in at least 3 different months on one account and points at `python import_csv.py FILE --account ACCOUNT_ID`.
+2. Recurring Charges: tracked subscriptions first, then candidates; dismissed ones are hidden. With nothing to show, the screen says a subscription needs charges in at least 3 different months on one account and points at `python sync.py`.
 3. Accounts and net worth, Spending by Category, Recent Transactions.
 
-The "no data" screen now names both the CSV import command and `python sync.py`.
+The "no data" screen names `python sync.py` and, for first-time Plaid setup, `scripts/get_plaid_token.py`.
 
 ## Credits and charges
 
@@ -14,7 +14,7 @@ Recent Transactions has a **Type** column: `Charge` for a positive model amount 
 
 ## Unknown balances (schema v12)
 
-`accounts.balance_known` (and `Account.balance_known`, default true) records whether the source supplied a balance. The CSV adapter always writes false; the Plaid adapter writes false when `balances.current` is absent (the stored `balance_cents` is still the placeholder `0`). `main.balance_known` only reads the flag, so a genuine `$0.00` is shown and included.
+`accounts.balance_known` (and `Account.balance_known`, default true) records whether the source supplied a balance. The Plaid adapter writes false when `balances.current` is absent (the stored `balance_cents` is still the placeholder `0`). `main.balance_known` only reads the flag, so a genuine `$0.00` is shown and included.
 
 - The Balance column shows `unknown` for flagged accounts.
 - All balances known: the net-worth panel is unchanged ("Net Worth (across all banks)").

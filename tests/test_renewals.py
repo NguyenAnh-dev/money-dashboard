@@ -32,24 +32,24 @@ def renewals(out):
 
 def test_example_on_nov_5_estimates_nov_12_at_latest_amount(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     section = renewals(dashboard(path, NOV5))
     assert "2026-11-12" in section and "$17.99" in section
     assert "2026-10-12" in section
-    assert "import updated history" not in section
+    assert "sync for newer history" not in section
 
 
 def test_untracked_gets_no_estimate(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     assert "Netflix" in dashboard(path, NOV5)
     assert renewals(dashboard(path, NOV5)) == ""
 
 
 def test_window_includes_day_seven_and_excludes_day_eight(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     assert "2026-11-12" in renewals(dashboard(path, date(2026, 11, 5)))
     assert "2026-11-12" in renewals(dashboard(path, date(2026, 11, 12)))
@@ -73,31 +73,31 @@ def test_billing_day_clamps_to_short_months():
 
 def test_expected_date_passing_asks_for_history_and_does_not_roll_forward(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     for today in (date(2026, 11, 13), date(2026, 12, 5), date(2027, 3, 1)):
         section = renewals(dashboard(path, today))
         assert "2026-11-12" in section
-        assert "import updated history" in section
+        assert "sync for newer history" in section
         assert "2026-12-12" not in section
         assert section.count("2026-1") == 2 and "2027-" not in section
 
 
 def test_a_posted_renewal_moves_the_estimate_to_next_month(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
-    assert "import updated history" in renewals(dashboard(path, date(2026, 11, 13)))
-    load(env, "b.csv", [(d(11), "17.99")])
+    assert "sync for newer history" in renewals(dashboard(path, date(2026, 11, 13)))
+    load(env, "b", [(d(11), "17.99")])
     assert renewals(dashboard(path, date(2026, 11, 13))) == ""
     section = renewals(dashboard(path, date(2026, 12, 8)))
-    assert "2026-12-12" in section and "import updated history" not in section
+    assert "2026-12-12" in section and "sync for newer history" not in section
 
 
 def test_latest_import_date_is_per_account_and_shown(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
-    load(env, "b.csv", [(d(10, 29), "5.00")], account="other")
+    load(env, "a", EXAMPLE)
+    load(env, "b", [(d(10, 29), "5.00")], account="other")
     track(path)
     assert "2026-10-12" in renewals(dashboard(path, NOV5))
     assert "2026-10-29" not in renewals(dashboard(path, NOV5))
@@ -105,7 +105,7 @@ def test_latest_import_date_is_per_account_and_shown(env):
 
 def test_two_opens_on_the_same_day_agree(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     first, second = dashboard(path, NOV5), dashboard(path, NOV5)
     assert renewals(first) and first == second
@@ -113,19 +113,19 @@ def test_two_opens_on_the_same_day_agree(env):
 
 def test_skipped_month_still_estimates_from_tracked_history(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
-    assert "import updated history" in renewals(dashboard(path, date(2026, 11, 13)))
-    load(env, "b.csv", [(d(12), "20.99")])
+    assert "sync for newer history" in renewals(dashboard(path, date(2026, 11, 13)))
+    load(env, "b", [(d(12), "20.99")])
     section = renewals(dashboard(path, date(2027, 1, 5)))
     assert "2027-01-12" in section and "$20.99" in section
-    assert "import updated history" not in section
+    assert "sync for newer history" not in section
     assert "2026-12-12" in section
 
 
 def test_pending_charge_never_advances_the_estimate(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     conn = store.open_db(str(path))
     try:
@@ -139,7 +139,7 @@ def test_pending_charge_never_advances_the_estimate(env):
 
 def test_month_end_billing_day_matches_in_both_tables(env):
     _, path = env
-    load(env, "a.csv", [("11/30/2026", "9.99"), ("12/31/2026", "9.99"),
+    load(env, "a", [("11/30/2026", "9.99"), ("12/31/2026", "9.99"),
                         ("01/31/2027", "9.99"), ("02/28/2027", "9.99")])
     track(path)
     out = dashboard(path, date(2027, 3, 29))
@@ -151,7 +151,7 @@ def test_month_end_billing_day_matches_in_both_tables(env):
 def test_unrepresentable_year_skips_the_estimate_without_crashing(env):
     _, path = env
     rows = [("10/09/9999", "9.99"), ("11/09/9999", "9.99"), ("12/09/9999", "9.99")]
-    load(env, "a.csv", rows)
+    load(env, "a", rows)
     track(path)
     out = dashboard(path, date(9999, 12, 5))
     assert "Netflix" in out and renewals(out) == ""
@@ -160,46 +160,46 @@ def test_unrepresentable_year_skips_the_estimate_without_crashing(env):
 
 def test_same_day_charges_follow_first_observed_order_across_imports(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
-    load(env, "b.csv", [(d(10), "22.99")])
-    load(env, "c.csv", [(d(10), "23.99")])
+    load(env, "b", [(d(10), "22.99")])
+    load(env, "c", [(d(10), "23.99")])
     assert "$23.99" in renewals(dashboard(path, NOV5))
 
 
 def test_same_day_order_is_not_the_transaction_id_order(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
-    load(env, "b.csv", [(d(10), "23.99")])
-    load(env, "c.csv", [(d(10), "22.99")])
+    load(env, "b", [(d(10), "23.99")])
+    load(env, "c", [(d(10), "22.99")])
     section = renewals(dashboard(path, NOV5))
     assert "$22.99" in section and "$23.99" not in section
 
 
 def test_month_end_pattern_survives_a_short_posting_delay(env):
     _, path = env
-    load(env, "a.csv", [("08/31/2025", "9.99"), ("09/30/2025", "9.99"),
+    load(env, "a", [("08/31/2025", "9.99"), ("09/30/2025", "9.99"),
                         ("10/31/2025", "9.99")])
     track(path)
     assert "2025-11-30" in renewals(dashboard(path, date(2025, 11, 25)))
-    load(env, "b.csv", [("12/01/2025", "9.99")])
+    load(env, "b", [("12/01/2025", "9.99")])
     out = dashboard(path, date(2025, 12, 25))
     assert "2025-12-31" in renewals(out) and "2026-01-01" not in renewals(out)
-    assert "import updated history" not in renewals(out)
+    assert "sync for newer history" not in renewals(out)
     assert query(path, "SELECT count(*) FROM transactions")[0][0] == 4
 
 
 def test_a_short_delay_is_not_inferred_without_a_month_end_pattern(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE + [("12/01/2026", "17.99")])
+    load(env, "a", EXAMPLE + [("12/01/2026", "17.99")])
     track(path)
     assert "2027-01-01" in renewals(dashboard(path, date(2026, 12, 28)))
 
 
 def test_nothing_is_written_by_rendering(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     before = query(path, "SELECT count(*) FROM transactions")
     dashboard(path, NOV5)
@@ -208,11 +208,11 @@ def test_nothing_is_written_by_rendering(env):
 
 def test_two_charges_on_one_delayed_posting_date_keep_the_cycle(env):
     _, path = env
-    load(env, "a.csv", [("08/31/2025", "9.99"), ("09/30/2025", "9.99"),
+    load(env, "a", [("08/31/2025", "9.99"), ("09/30/2025", "9.99"),
                         ("10/31/2025", "9.99")])
     track(path)
-    load(env, "b.csv", [("12/01/2025", "9.99")])
-    load(env, "c.csv", [("12/01/2025", "10.99")])
+    load(env, "b", [("12/01/2025", "9.99")])
+    load(env, "c", [("12/01/2025", "10.99")])
     section = renewals(dashboard(path, date(2025, 12, 25)))
     assert "2025-12-31" in section and "$10.99" in section
     assert "2026-01-01" not in section and "$9.99" not in section
@@ -221,7 +221,7 @@ def test_two_charges_on_one_delayed_posting_date_keep_the_cycle(env):
 def test_dashboard_reads_one_snapshot_while_another_connection_imports(env, monkeypatch):
     import sqlite3
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     original = app.repository.load_transactions
     outcome = {}
@@ -248,7 +248,7 @@ def test_dashboard_reads_one_snapshot_while_another_connection_imports(env, monk
     section = renewals(dashboard(path, date(2026, 12, 10)))
     row = next(line for line in section.splitlines() if "Netflix" in line)
     coherent_before = ("2026-11-12" in row and "$17.99" in row and "2026-10-12" in row
-                       and "import updated history" in row)
+                       and "sync for newer history" in row)
     coherent_after = ("2026-12-12" in row and "$20.99" in row and "2026-11-12" in row)
     assert coherent_before or coherent_after, row
     assert outcome["imported"] is False
@@ -259,7 +259,7 @@ def test_renewal_charges_are_scoped_to_the_source_owner(env):
     from core import users
     other = "22222222-2222-4222-8222-222222222222"
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
     conn = store.open_db(str(path))
     try:
@@ -289,9 +289,9 @@ def test_renewal_charges_are_scoped_to_the_source_owner(env):
 
 def test_backfill_in_year_one_does_not_crash_cycle_inference(env):
     _, path = env
-    load(env, "a.csv", EXAMPLE)
+    load(env, "a", EXAMPLE)
     track(path)
-    load(env, "b.csv", [("01/01/0001", "9.99"), ("01/02/0001", "9.99"),
+    load(env, "b", [("01/01/0001", "9.99"), ("01/02/0001", "9.99"),
                         ("01/03/0001", "9.99")])
     out = dashboard(path, NOV5)
     assert "Netflix" in out and "$17.99" in out

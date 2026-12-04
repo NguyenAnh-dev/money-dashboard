@@ -12,7 +12,7 @@ Schema **v11**. Tables, created by `CREATE TABLE IF NOT EXISTS` before migration
 
 Eligible charges are posted, positive, non-transfer transactions on that account and merchant. They do not have to pass the candidate heuristic, so a missing month does not lose a warning.
 
-`scan_watch` runs when a subscription is tracked and on every `repository.save` (sync and CSV import), in the same transaction:
+`scan_watch` runs when a subscription is tracked and on every `repository.save` (every sync), in the same transaction:
 
 - **Initialising** (no watch row yet): compare the latest eligible charge with its immediate predecessor and record one event only if it is a rise. Everything is marked observed and the cutoff is set to the latest date. `15.99, 15.99, 17.99, 17.99` gives none; `15.99, 15.99, 17.99` gives one.
 - **Scanning an existing watch**: charges not yet observed are new. A new charge dated **before** `scanned_through` is a backfill, marked observed and never warned. A new charge dated **on or after** it is forward: it is compared with the charge before it and warns if higher. Several rises imported together each get their own event.
@@ -65,7 +65,7 @@ Only `tracked` subscriptions warn. Dismissed ones are hidden and keep their rows
 
 ## Rendering
 
-Merchant and account labels go through `import_csv.safe` at render time. Stored names and ids are untouched.
+Merchant and account labels go through `core.text.safe` at render time. Stored names and ids are untouched.
 
 ## Limits
 
